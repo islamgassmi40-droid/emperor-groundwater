@@ -24,7 +24,6 @@ jobs:
       - name: Extract Android project
         run: |
           unzip -o android-app.zip -d extracted
-
           PROJECT_DIR=$(find extracted -type f -name settings.gradle.kts -printf '%h\n' | head -n 1)
 
           if [ -z "$PROJECT_DIR" ]; then
@@ -33,6 +32,34 @@ jobs:
           fi
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Fix CoordinateConverter Kotlin
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          p = Path(os.environ["PROJECT_DIR"]) / "app/src/main/java/com/khenchela/emperor/groundwater/utils/CoordinateConverter.kt"
+          s = p.read_text()
+
+          old1 = "m.groupValues[2].uppercaseChar()"
+          new1 = "m.groupValues[2].toUpperCase(Locale.US)[0]"
+
+          old2 = "m.groupValues[4].firstOrNull()?.uppercaseChar() ?: defaultHemisphere"
+          new2 = "m.groupValues[4].toUpperCase(Locale.US).firstOrNull() ?: defaultHemisphere"
+
+          if old1 not in s or old2 not in s:
+              raise SystemExit("ERROR: Expected old Kotlin lines were not found")
+
+          s = s.replace(old1, new1, 1)
+          s = s.replace(old2, new2, 1)
+
+          if "uppercaseChar()" in s:
+              raise SystemExit("ERROR: uppercaseChar still exists")
+
+          p.write_text(s)
+          print("CoordinateConverter.kt fixed successfully")
+          PY
 
       - name: Setup Gradle Wrapper
         uses: gradle/actions/setup-gradle@v4
@@ -54,3 +81,4 @@ jobs:
           name: Emperor-Groundwater-APK
           path: extracted/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+          
