@@ -1,4 +1,26 @@
 
+name: Build Emperor Groundwater APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
       - name: Extract Android project
         run: |
           unzip -o android-app.zip -d extracted
@@ -12,10 +34,23 @@
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
+      - name: Setup Gradle Wrapper
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Generate Gradle Wrapper
+        run: |
           cd "$PROJECT_DIR"
-
-          if [ ! -f gradlew ]; then
-            gradle wrapper --gradle-version 8.9
-          fi
-
+          gradle wrapper --gradle-version 8.9
           chmod +x gradlew
+
+      - name: Build APK
+        run: |
+          cd "$PROJECT_DIR"
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Emperor-Groundwater-APK
+          path: extracted/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
